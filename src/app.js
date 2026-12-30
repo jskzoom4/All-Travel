@@ -16,7 +16,9 @@ const cu=t=>CUR[t.cur]?t.cur:'JPY',set=t=>st['trip-'+t.id]||{},rate=t=>Number(se
 const T=()=>trips.find(t=>t.id===cur);
 const days=t=>{const r=[],e=dt(t.end);for(const d=dt(t.start);d<=e&&r.length<31;d.setDate(d.getDate()+1))r.push(new Date(d));return r};
 const ext=(txt,u)=>h('a',{href:u,target:'_blank',rel:'noopener'},txt);
-const toast=(m,act,fn)=>{clearTimeout(tt);const b=$('toast');b.replaceChildren(h('span',{},m),act?h('button',{onclick(){b.hidden=true;fn()}},act):'');b.hidden=false;tt=setTimeout(()=>b.hidden=true,act?8000:3500)};
+// a popover, so messages also show above an open dialog
+const toastOff=()=>{const b=$('toast');if(b.showPopover&&b.matches(':popover-open'))b.hidePopover();b.hidden=true};
+const toast=(m,act,fn)=>{clearTimeout(tt);const b=$('toast');toastOff();b.replaceChildren(h('span',{},m),act?h('button',{onclick(){toastOff();fn()}},act):'');b.hidden=false;b.showPopover?.();tt=setTimeout(toastOff,act?8000:3500)};
 const drop=(c,k,id)=>db.doc(c+'/'+id).delete();
 const fail=()=>toast('저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
 
