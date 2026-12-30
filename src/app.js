@@ -1,8 +1,8 @@
 import {db,boot,login,logout,invite,join,addTrip,removeTrip,removeMember} from './store.js';
 const $=i=>document.getElementById(i),K=[['move','항공·교통'],['stay','숙소'],['see','볼거리'],['eat','식당'],['shop','쇼핑'],['deal','할인']];
-const ST={booked:'예약함',pending:'확인 필요'},OP={o:'영업',e:'예상',x:'휴무','?':'미확인'};
+const ST={booked:'예약함',pending:'확인 필요',need:'예약 필요'},OP={o:'영업',e:'예상',x:'휴무','?':'미확인'};
 let dl={save:async({filename,data})=>{const a=h('a',{href:URL.createObjectURL(new Blob([data])),download:filename});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}},cat='',qs='',trips=[],items=[],cur='',city='',day=-1,view='info',sample=null,write=true,edit=null,st={},common={},pday='',auto=true,busy={},tt;
-const h=(t,p={},...c)=>{const e=document.createElement(t);for(const k in p)k.startsWith('on')?e.addEventListener(k.slice(2),p[k]):k in e&&k!=='list'?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...c.filter(x=>x!=null&&x!==''&&x!==false));return e};
+const h=(t,p={},...c)=>{const e=document.createElement(t);for(const k in p)k.startsWith('on')?e.addEventListener(k.slice(2),p[k]):k in e&&k!=='list'?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...c.flat().filter(x=>x!=null&&x!==''&&x!==false));return e};
 // drawn icons; only these fixed strings are ever set as markup
 const PIC={move:'<path d="M21 15v-2l-8-5V4a1.500 1.500 0 0 0-3 0v4l-8 5v2l8-2v5l-2 1.500V21l3.500-1 3.500 1v-1.500L13 18v-5z"/>',stay:'<path d="M3 19V6m0 9h18m0 4v-6a3 3 0 0 0-3-3h-7v5M7 12.500a1.800 1.800 0 1 0 0-3.600 1.800 1.800 0 0 0 0 3.600z"/>',see:'<path d="M4 8h3l1.500-2.500h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/>',eat:'<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3m7 18v-7m0 0c-2 0-3-2-3-5.500S15.500 3 17 3z"/>',shop:'<path d="M5 8h14l1 13H4zm4 3V7a3 3 0 0 1 6 0v4"/>',deal:'<path d="M3 12V4h8l10 10-7 7z"/><circle cx="7.500" cy="8.500" r="1.200"/>',plan:'<path d="M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
  't-plan':'<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 3v4m8-4v4"/>','t-info':'<path d="M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>','t-todo':'<path d="M4 6.500l1.500 1.500L8 5m-4 8l1.500 1.500L8 11.500M4 19.500L5.500 21 8 18M12 7h8m-8 6.500h8M12 20h8"/>','t-pay':'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18m-6 5h3M6 6l9-3 1 3"/>','t-help':'<path d="M4 5h16v11h-8l-5 4v-4H4z"/><path d="M8.500 9.500h7m-7 3h4"/>'};
@@ -33,7 +33,7 @@ const goRow=(q,a)=>h('div',{className:'go'},MAPS_KEY?h('button',{className:'b',o
 const bestDay=(t,i,D)=>{const ok=n=>!i.open||'oe'.includes(s(i.open)[n]||'?'),here=n=>!i.city||!arr(t.dayCity)[n]||t.dayCity[n]===i.city,f=g=>D.findIndex((_,n)=>g(n));return Math.max(0,[n=>ok(n)&&here(n),here,ok].map(f).find(n=>n>=0)??0)};
 function card(i,D){const o=s(i.open),q=s(i.q)||`${s(i.name)} ${s(i.city)}`,cash=/^현금만/.test(s(i.pay));
  return h('article',{},h('div',{className:'h'},h('h3',{},s(i.name)),i.price&&!i.krw&&i.status!=='booked'&&h('span',{className:'pr'},s(i.price))),
- ST[i.status]&&h('span',{className:'st '+(i.status==='pending'?'pending':'')},ST[i.status]),
+ ST[i.status]&&h('span',{className:'st '+(i.status==='booked'?'':'pending')},ST[i.status]),
  (i.when||i.city||(i.pay&&!cash))&&h('p',{className:'m'},[s(i.city),s(i.when),cash?'':s(i.pay)].filter(Boolean).join(' · ')),
  cash&&h('span',{className:'cash'},s(i.pay)),
  i.note&&h('p',{},s(i.note)),
@@ -107,9 +107,9 @@ const guess=n=>/호텔|숙소|체크인|체크아웃|짐 맡/.test(n)?'stay':/�
 function planView(t,D,all){const n=iso(new Date());if(!D.some(d=>iso(d)===pday))pday=D.some(d=>iso(d)===n)?n:iso(D[0]);
  const k=D.findIndex(d=>iso(d)===pday),L=plans(all,pday),wc=arr(t.dayCity)[k]?[t.dayCity[k]]:arr(t.cities),S=stopsOf(t,k,L),G=legs(S);let pe='',pq=s(arr(t.dayHome)[k]);
  const row=i=>{const r=items.find(x=>x.id===i.ref),c=r&&s(r.open)[k],lap=pe&&i.time&&i.time<pe;const fq=pq;if(i.q&&!i.noroute)pq=i.q;if(i.end&&i.end>pe)pe=i.end;const old=n===pday&&at(i.day,i.end||i.time||'23:59')<new Date();
-  return h('div',{className:'pl'+(old?' old':'')},ico(r&&KN[r.kind]?r.kind:guess(s(i.name)),1),h('div',{},h('p',{className:'tm'},s(i.time)||'시간 미정',i.end?h('span',{},' – '+s(i.end)):'',i.sure===false?h('span',{className:'tag'},'제안'):''),h('h3',{},s(i.name)),
-   c==='x'?h('p',{className:'bad'},'이날은 휴무예요. 다른 날로 옮기세요.'):c==='?'?h('p',{className:'m'},'이날 영업은 확인되지 않았어요.'):'',r&&r.city&&wc.length===1&&wc[0]!==r.city&&!(k>0&&t.dayCity[k-1]===r.city)?h('p',{className:'bad'},`이 장소는 ${s(r.city)}에 있어요. 이날은 ${s(wc[0])}에 있어요.`):'',lap?h('p',{className:'bad'},'앞 일정과 시간이 겹쳐요.'):'',i.note?h('p',{},s(i.note)):'',
-   i.q?goRow(i.q,!i.noroute&&fq&&fq!==i.q?fq:''):'',h('div',{className:'a'},meal(i)?btn('다른 식당 찾기',()=>near(i)):'',write&&i.sure===false?btn('확정',()=>put(i,{sure:true})):'',write?btn('수정',()=>openForm('plan',i)):'')))};
+  return h('div',{className:'pl'+(old?' old':'')},ico(r&&KN[r.kind]?r.kind:guess(s(i.name)),1),h('div',{},h('p',{className:'tm'},s(i.time)||'시간 미정',i.end?h('span',{},' – '+s(i.end)):'',i.sure===false?h('span',{className:'tag'},'제안'):''),h('h3',{},s(i.name)),r&&(r.status==='need'||r.status==='pending')?h('span',{className:'st pending'},ST[r.status]):'',
+   c==='x'?h('p',{className:'bad'},'이날은 휴무예요. 다른 날로 옮기세요.'):c==='?'?h('p',{className:'m'},'이날 영업은 확인되지 않았어요.'):'',r&&arr(t.cities).includes(r.city)&&wc.length===1&&wc[0]!==r.city&&!(k>0&&t.dayCity[k-1]===r.city)?h('p',{className:'bad'},`이 장소는 ${s(r.city)}에 있어요. 이날은 ${s(wc[0])}에 있어요.`):'',lap?h('p',{className:'bad'},'앞 일정과 시간이 겹쳐요.'):'',i.note?h('p',{},s(i.note)):'',
+   i.q?goRow(i.q,!i.noroute&&fq&&fq!==i.q?fq:''):'',h('div',{className:'a'},r&&r.kind==='move'?arr(r.src).filter(x=>/^https:\/\//.test(s(x&&x.u))).slice(0,3).map(x=>ext(s(x.t)||'출처',x.u)):'',meal(i)?btn('다른 식당 찾기',()=>near(i)):'',write&&i.sure===false?btn('확정',()=>put(i,{sure:true})):'',write?btn('수정',()=>openForm('plan',i)):'')))};
  $('secs').replaceChildren(h('div',{className:'next',id:'next',hidden:true}),
   h('div',{className:'row days',style:'margin-top:16px'},...D.map(d=>h('button',{'aria-pressed':iso(d)===pday,onclick(){pday=iso(d);render()}},h('small',{},WD[d.getDay()]),md(d)))),
   h('div',{className:'links',style:'margin-top:8px'},btn('근처 맛집 찾기',()=>near(),'b'),...wc.map(x=>{const e=ext(x+' 날씨',`https://www.google.com/search?hl=ko&q=${enc(x+' 날씨')}`);e.className='b';return e}),...arr(t.links).filter(x=>/^https:\/\//.test(s(x.u))).map(x=>{const e=ext(s(x.t),x.u);e.className='b';return e})),
@@ -301,9 +301,20 @@ function settings(){const t=T(),B=(n,...c)=>h('section',{},h('h3',{},n),...c);
   B('계정',h('p',{className:'m'},s(me.email)),h('div',{className:'f'},btn('로그아웃',()=>{if(!navigator.onLine)return toast('올리지 않은 내용이 사라질 수 있어 인터넷에 연결된 뒤 로그아웃할 수 있어요.');logout()}))));$('ds').showModal()}
 $('b-me').addEventListener('click',settings);$('b-new').addEventListener('click',openNew);
 const pack=t=>{const{owner,members,names,joinToken,...x}=t;return{trips:[x],items:items.filter(i=>i.trip===t.id)}};
+// A trip that is already here: fill in missing places, and apply the file's `changes`.
+// A change drops the listed old suggestions only where nobody touched them, and adds new entries once (fid marks where they came from).
+function merge(t,id,j){const mine=items.filter(x=>x.trip===t.id),F=arr(j.items).filter(i=>i?.trip===id&&i.id&&i.kind);if(!mine.length)return toast('여행 내용을 아직 받는 중이에요. 잠시 뒤 다시 가져와 주세요.');
+ let n=0,day='';const old=[],fresh=[],save=(x,o)=>{old.push(x);put(x,o)};
+ const gone=new Set(),here=f=>mine.find(x=>x.fid&&x.fid===f.fid)||mine.find(x=>x.kind===f.kind&&x.kind!=='plan'&&x.name===f.name),target=k=>{const f=F.find(x=>x.id===k);return f?here(f)?.id||(f.fid?`${t.id}-${f.fid}`:''):''};
+ for(const c of arr(j.changes).filter(c=>c?.trip===id)){const add=F.filter(f=>arr(c.add).includes(f.id)&&!here(f));if(!add.length)continue;
+  for(const o of arr(c.drop)){const x=mine.find(x=>x.kind==='plan'&&!gone.has(x.id)&&Object.keys(o).every(k=>x[k]===o[k]));if(x){gone.add(x.id);old.push(x);drop('items',1,x.id).catch(fail)}}
+  for(const{id:k,...f}of add){const to=`${t.id}-${f.fid}`;fresh.push(to);db.doc('items/'+to).set({...f,trip:t.id,...(f.ref?{ref:target(f.ref)}:{})}).catch(fail)}
+  for(const e of arr(c.set)){const x=mine.find(x=>x.kind===e.kind&&x.name===e.name&&x.note===e.was);if(x)save(x,e.to)}day=c.day||day}
+ for(const f of F)if(xy(f.geo))for(const x of mine)if(x.kind===f.kind&&x.name===f.name&&!x.geo&&!gone.has(x.id)){n++;if(!old.includes(x))save(x,{geo:f.geo})}
+ cur=t.id;auto=false;if(day){view='plan';pday=day}else if(!n)return toast(`${s(t.name)} 여행은 이미 최신이에요.`);
+ toast(day?`${md(dt(day))} 일정을 새로 바꿨어요.`:`이미 있는 여행이라 식당 위치 ${n}곳만 채웠어요.`,'되돌리기',()=>{for(const k of fresh)drop('items',1,k).catch(fail);for(const{id:k,...x}of old)db.doc('items/'+k).set(x).catch(fail)})}
 async function take(file){try{const j=JSON.parse(await file.text()),L=arr(j.trips).filter(t=>/^\d{4}-\d\d-\d\d$/.test(t?.start)&&/^\d{4}-\d\d-\d\d$/.test(t?.end)&&t.end>=t.start);if(!L.length)throw 0;
-  $('ds').close();for(const{id,owner,members,names,joinToken,gone,...t}of L){const had=trips.find(x=>x.name===t.name&&x.start===t.start);if(had){let n=0;for(const i of arr(j.items).filter(i=>i?.trip===id&&xy(i.geo)))for(const o of items.filter(x=>x.trip===had.id&&x.kind===i.kind&&x.name===i.name&&!x.geo)){put(o,{geo:i.geo});n++}
-   toast(n?`이미 있는 여행이라 식당 위치 ${n}곳만 채웠어요.`:`${s(t.name)} 여행은 이미 있어요.`);continue}
+  $('ds').close();for(const{id,owner,members,names,joinToken,gone,...t}of L){const had=trips.find(x=>x.name===t.name&&x.start===t.start);if(had){merge(had,id,j);continue}
    cur=await addTrip(t,arr(j.items).filter(i=>i&&i.trip===id&&i.id&&i.kind));auto=true;toast(`${s(t.name)} 여행을 가져왔어요.`)}location.hash=cur;render()}
  catch(e){console.error(e);toast('여행 파일이 아니거나 읽을 수 없어요.')}}
 

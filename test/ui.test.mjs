@@ -82,3 +82,24 @@ test('a restaurant is shut: find another nearby and swap it in', async () => {
   await c.click('#b-me'); await c.setInputFiles('#ds input[type=file]', 'test/sample-trip.json'); await c.waitForSelector('text=식당 위치 1곳만 채웠어요');
   assert.deepEqual(c.errs, []);
 });
+test('importing a newer file swaps only the untouched old suggestions of that day', async () => {
+  const j = JSON.parse(readFileSync('test/sample-trip.json')), D = '2027-03-02', put = async (p, o, n) => { await p.click('#b-me'); await p.setInputFiles('#ds input[type=file]', {name: n, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(o))}); };
+  const pl = (id, time, name, sure = false) => ({id, trip: 'x', kind: 'plan', day: D, time, end: '', name, note: '', q: name, sure, ref: ''});
+  j.items.push(pl('o1', '09:00', '옛 시장'), pl('o2', '11:00', '옛 신사'), pl('o3', '15:00', '옛 찻집'));
+  const k = structuredClone(j), sg = {id: 'b1', fid: 'b1', trip: 'x', kind: 'move', city: '', name: '돌아오는 버스', note: '', when: '', q: '버스터미널', status: 'need', src: [{t: '버스 예약하기', u: 'https://example.com/'}]};
+  k.items = k.items.filter(i => !['o1', 'o2', 'o3'].includes(i.id)).concat(sg, {...pl('v1', '08:50', '새 버스', true), fid: 'v1'}, {...pl('v2', '12:35', '복귀 버스', true), fid: 'v2', ref: 'b1'});
+  k.changes = [{trip: 'x', day: D, drop: j.items.slice(-3).map(({day, time, name, note, sure}) => ({day, time, name, note, sure})), add: ['b1', 'v1', 'v2'], set: []}];
+  const d = await phone('D'); await put(d, j, 'old.json'); await d.waitForSelector('#t-plan'); await d.click('#t-plan');
+  const day = n => d.locator('.days button').nth(n).click(), names = async want => { await d.waitForFunction(w => JSON.stringify([...document.querySelectorAll('.pl h3')].map(e => e.textContent)) === w, JSON.stringify(want)); };
+  await day(1); await d.waitForSelector('.pl h3:has-text("옛 신사")');
+  await d.locator('.pl:has-text("옛 신사") >> text=수정').click(); await d.fill('#q-note', '직접 적은 메모'); await d.click('#q-go'); await d.waitForSelector('text=직접 적은 메모');
+  await d.click('#t-pay'); await d.click('text=+ 쓴 돈 적기'); await d.fill('#q-name', '커피'); await d.fill('#q-amt', '500'); await d.click('#q-go'); await d.waitForSelector('.pay:has-text("커피")');
+  await put(d, k, 'new.json'); await d.waitForSelector('text=3/2 일정을 새로 바꿨어요');
+  await names(['새 버스', '옛 신사', '복귀 버스']);
+  assert.equal(await d.locator('.pl:has-text("복귀 버스") .st').textContent(), '예약 필요'); assert.equal(await d.locator('.pl >> text=버스 예약하기').count(), 1);
+  await d.click('#toast button'); await d.waitForSelector('.pl h3:has-text("옛 시장")'); await names(['옛 시장', '옛 신사', '옛 찻집']);
+  await put(d, k, 'new.json'); await d.waitForSelector('.pl h3:has-text("새 버스")');
+  await put(d, k, 'new.json'); await d.waitForSelector('text=이미 최신이에요'); await names(['새 버스', '옛 신사', '복귀 버스']);
+  await day(0); await names(['예시 라멘', '오호리 공원']);
+  await d.click('#t-pay'); assert.equal(await d.locator('.pay:has-text("커피")').count(), 1); assert.deepEqual(d.errs, []);
+});
