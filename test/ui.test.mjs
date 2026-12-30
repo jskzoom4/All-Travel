@@ -60,3 +60,25 @@ test('import, invite a companion, edit together, open offline', async () => {
   bump = false; await a.reload(); await a.waitForSelector('#toast button:has-text("업데이트")');
   assert.deepEqual([...a.errs, ...b.errs], []);
 });
+
+test('a restaurant is shut: find another nearby and swap it in', async () => {
+  const c = await phone('C'), here = {latitude: 33.6095, longitude: 130.4};
+  await c.clock.setFixedTime(new Date('2027-03-01T18:30:00+09:00'));
+  await c.click('#b-me'); await c.setInputFiles('#ds input[type=file]', 'test/sample-trip.json'); await c.waitForSelector('.pl');
+  const names = () => c.locator('.nr h3').allTextContents();
+  await c.click('.pl >> text=다른 식당 찾기'); await c.waitForSelector('.nr');
+  assert.deepEqual(await names(), ['가까운 덮밥', '먼 우동', '아침 식당']); // from the shut place; closed today is left out, out of hours goes last
+  assert.match(decodeURIComponent(await c.getAttribute('#ds a.p', 'href')), /query=지금 영업 중인 맛집$/);
+  await c.context().grantPermissions(['geolocation']); await c.context().setGeolocation(here);
+  await c.click('text=가까운 순으로 보기'); await c.waitForSelector('text=지금 있는 곳에서');
+  assert.deepEqual(await names(), ['먼 우동', '가까운 덮밥', '아침 식당']); assert.equal(await c.locator('.nr .pr').first().textContent(), '60m');
+  await shot(c, 'near'); assert.ok(await tidy(c));
+  await c.locator('.nr >> text=일정 바꾸기').first().click(); await c.waitForSelector('.pl h3:has-text("먼 우동")'); await shot(c, 'swapped');
+  await c.click('#toast button'); await c.waitForSelector('.pl h3:has-text("예시 라멘")'); assert.equal(await c.locator('.pl h3:has-text("먼 우동")').count(), 0);
+  await c.click('#t-info'); await c.click('#s-eat .links button'); await c.waitForSelector('.nr'); assert.equal(await c.locator('.nr >> text=일정 바꾸기').count(), 0);
+  await c.click('#ds [data-close]');
+  // the same trip imported again only fills in missing places
+  await c.locator('article:has-text("먼 우동") >> text=수정').click(); await c.fill('#e-geo', ''); await c.click('#e-go');
+  await c.click('#b-me'); await c.setInputFiles('#ds input[type=file]', 'test/sample-trip.json'); await c.waitForSelector('text=식당 위치 1곳만 채웠어요');
+  assert.deepEqual(c.errs, []);
+});

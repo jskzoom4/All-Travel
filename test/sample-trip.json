@@ -60,7 +60,8 @@
    "status": "idea",
    "pay": "현금만",
    "order": 4,
-   "trip": "x"
+   "trip": "x",
+   "geo": "33.5900, 130.4000"
   },
   {
    "id": "p1",
@@ -84,6 +85,62 @@
    "ref": "a3",
    "sure": false,
    "trip": "x"
+  },
+  {
+   "id": "a5",
+   "kind": "eat",
+   "name": "먼 우동",
+   "city": "후쿠오카",
+   "open": "ooo",
+   "q": "먼 우동 福岡",
+   "status": "idea",
+   "pay": "현금만",
+   "order": 4,
+   "trip": "x",
+   "geo": "33.6100, 130.4000",
+   "when": "11:00–22:00"
+  },
+  {
+   "id": "a6",
+   "kind": "eat",
+   "name": "가까운 덮밥",
+   "city": "후쿠오카",
+   "open": "ooo",
+   "q": "가까운 덮밥 福岡",
+   "status": "idea",
+   "pay": "현금만",
+   "order": 4,
+   "trip": "x",
+   "geo": "33.5920, 130.4000",
+   "when": "11:00–22:00"
+  },
+  {
+   "id": "a7",
+   "kind": "eat",
+   "name": "닫힌 카레",
+   "city": "후쿠오카",
+   "open": "xxx",
+   "q": "닫힌 카레 福岡",
+   "status": "idea",
+   "pay": "현금만",
+   "order": 4,
+   "trip": "x",
+   "geo": "33.5901, 130.4000",
+   "when": "11:00–22:00"
+  },
+  {
+   "id": "a8",
+   "kind": "eat",
+   "name": "아침 식당",
+   "city": "후쿠오카",
+   "open": "ooo",
+   "q": "아침 식당 福岡",
+   "status": "idea",
+   "pay": "현금만",
+   "order": 4,
+   "trip": "x",
+   "geo": "33.5902, 130.4000",
+   "when": "07:00–10:00"
   },
   {
    "id": "t1",

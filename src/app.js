@@ -40,7 +40,7 @@ function card(i,D){const o=s(i.open),q=s(i.q)||`${s(i.name)} ${s(i.city)}`,cash=
  o&&h('div',{className:'d'},...D.slice(0,o.length).map((d,n)=>{const c=OP[o[n]]?o[n]:'?';return h('span',{className:c==='?'?'':c},md(d),h('br'),OP[c])})),
  i.kind!=='deal'||i.q?goRow(q):'',
  h('div',{className:'a'},
- ...arr(i.src).filter(x=>/^https:\/\//.test(s(x&&x.u))).slice(0,3).map(x=>ext(s(x.t)||'출처',x.u)),write&&i.kind!=='deal'&&h('button',{onclick:()=>openForm('plan',null,{name:s(i.name),q,ref:i.id,day:iso(D[day>=0?day:bestDay(T(),i,D)])})},'일정에 넣기'),write&&h('button',{onclick:()=>openEdit(i)},'수정')))}
+ ...arr(i.src).filter(x=>/^https:\/\//.test(s(x&&x.u))).slice(0,3).map(x=>ext(s(x.t)||'출처',x.u)),i.kind==='eat'&&btn('다른 식당 찾기',()=>near(null,i)),write&&i.kind!=='deal'&&h('button',{onclick:()=>openForm('plan',null,{name:s(i.name),q,ref:i.id,day:iso(D[day>=0?day:bestDay(T(),i,D)])})},'일정에 넣기'),write&&h('button',{onclick:()=>openEdit(i)},'수정')))}
 
 const inTrip=t=>{const n=iso(new Date()),b=dt(t.start);b.setDate(b.getDate()-1);return n>=iso(b)&&n<=t.end};
 // emptying the page while a focused button is removed makes the browser drop the scroll position, so put it back
@@ -71,7 +71,7 @@ function draw(){
  if(all.some(i=>i.open)){const e=h('select',{id:'f-day','aria-label':'날짜로 거르기',onchange(){day=+this.value;render();$('f-day').focus()}},h('option',{value:-1},'날짜 상관없이'),...D.map((d,n)=>h('option',{value:n},`${md(d)}에 여는 곳만`)));e.value=day;$('filters').append(e)}
  if(write)$('filters').append(h('button',{onclick:()=>openEdit(null)},'+ 장소 추가'));
  if(!b&&write&&sample&&!all.some(i=>K.some(k=>k[0]===i.kind))){$('find').hidden=false;$('find').replaceChildren(h('button',{className:'p',onclick:()=>find(t)},'Claude에게 찾아 달라고 하기'))}
- $('secs').replaceChildren(...K.filter(k=>!cat||k[0]===cat).map(([k,n])=>{const L=by(k);return h('section',{id:'s-'+k},h('div',{className:'sh'},ico(k,1),h('h2',{},n),h('span',{},L.length)),k==='move'?band:'',h('div',{className:'links'},...search(t,k).map(([a,u])=>{const e=ext(a,u);e.className='b';return e})),L.length?h('div',{className:'g'},...L.map(i=>card(i,D))):h('p',{className:'m'},day>=0?'이 날 연다고 확인된 곳이 없어요.':'아직 담은 것이 없어요.'))}),
+ $('secs').replaceChildren(...K.filter(k=>!cat||k[0]===cat).map(([k,n])=>{const L=by(k);return h('section',{id:'s-'+k},h('div',{className:'sh'},ico(k,1),h('h2',{},n),h('span',{},L.length)),k==='move'?band:'',h('div',{className:'links'},k==='eat'?btn('근처 맛집 찾기',()=>near(),'b'):'',...search(t,k).map(([a,u])=>{const e=ext(a,u);e.className='b';return e})),L.length?h('div',{className:'g'},...L.map(i=>card(i,D))):h('p',{className:'m'},day>=0?'이 날 연다고 확인된 곳이 없어요.':'아직 담은 것이 없어요.'))}),
   write||dl?h('div',{className:'box'},h('h3',{},'이 여행 관리'),h('div',{className:'f'},dl?btn('구글 지도용 파일 받기',()=>saveMap(t,all)):'',dl?but('구글 내 지도 열기','https://www.google.com/maps/d/'):'',t.owner===me?.uid?btn('여행 삭제',delTrip):'')):'');
 }
 const HO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',nz=x=>s(x).normalize('NFC').toLowerCase().replace(/[\s·・.,()\-]/g,''),ini=x=>nz(x).replace(/[가-힣]/g,c=>HO[Math.floor((c.charCodeAt(0)-44032)/588)]);
@@ -109,10 +109,10 @@ function planView(t,D,all){const n=iso(new Date());if(!D.some(d=>iso(d)===pday))
  const row=i=>{const r=items.find(x=>x.id===i.ref),c=r&&s(r.open)[k],lap=pe&&i.time&&i.time<pe;const fq=pq;if(i.q&&!i.noroute)pq=i.q;if(i.end&&i.end>pe)pe=i.end;const old=n===pday&&at(i.day,i.end||i.time||'23:59')<new Date();
   return h('div',{className:'pl'+(old?' old':'')},ico(r&&KN[r.kind]?r.kind:guess(s(i.name)),1),h('div',{},h('p',{className:'tm'},s(i.time)||'시간 미정',i.end?h('span',{},' – '+s(i.end)):'',i.sure===false?h('span',{className:'tag'},'제안'):''),h('h3',{},s(i.name)),
    c==='x'?h('p',{className:'bad'},'이날은 휴무예요. 다른 날로 옮기세요.'):c==='?'?h('p',{className:'m'},'이날 영업은 확인되지 않았어요.'):'',r&&r.city&&wc.length===1&&wc[0]!==r.city&&!(k>0&&t.dayCity[k-1]===r.city)?h('p',{className:'bad'},`이 장소는 ${s(r.city)}에 있어요. 이날은 ${s(wc[0])}에 있어요.`):'',lap?h('p',{className:'bad'},'앞 일정과 시간이 겹쳐요.'):'',i.note?h('p',{},s(i.note)):'',
-   i.q?goRow(i.q,!i.noroute&&fq&&fq!==i.q?fq:''):'',h('div',{className:'a'},write&&i.sure===false?btn('확정',()=>put(i,{sure:true})):'',write?btn('수정',()=>openForm('plan',i)):'')))};
+   i.q?goRow(i.q,!i.noroute&&fq&&fq!==i.q?fq:''):'',h('div',{className:'a'},meal(i)?btn('다른 식당 찾기',()=>near(i)):'',write&&i.sure===false?btn('확정',()=>put(i,{sure:true})):'',write?btn('수정',()=>openForm('plan',i)):'')))};
  $('secs').replaceChildren(h('div',{className:'next',id:'next',hidden:true}),
   h('div',{className:'row days',style:'margin-top:16px'},...D.map(d=>h('button',{'aria-pressed':iso(d)===pday,onclick(){pday=iso(d);render()}},h('small',{},WD[d.getDay()]),md(d)))),
-  h('div',{className:'links',style:'margin-top:8px'},...wc.map(x=>{const e=ext(x+' 날씨',`https://www.google.com/search?hl=ko&q=${enc(x+' 날씨')}`);e.className='b';return e}),...arr(t.links).filter(x=>/^https:\/\//.test(s(x.u))).map(x=>{const e=ext(s(x.t),x.u);e.className='b';return e})),
+  h('div',{className:'links',style:'margin-top:8px'},btn('근처 맛집 찾기',()=>near(),'b'),...wc.map(x=>{const e=ext(x+' 날씨',`https://www.google.com/search?hl=ko&q=${enc(x+' 날씨')}`);e.className='b';return e}),...arr(t.links).filter(x=>/^https:\/\//.test(s(x.u))).map(x=>{const e=ext(s(x.t),x.u);e.className='b';return e})),
   G.length?h('div',{className:'gm box'},h('h3',{},'구글 지도로 하루 동선 보기'),h('ol',{},...S.map(x=>h('li',{},x.n))),h('div',{className:'f'},...G.map((g,n)=>{const e=ext(G.length>1?`동선 열기 ${n+1}/${G.length}`:'동선 열기',legUrl(g));e.className='b p';return e})),h('p',{className:'m'},'여러 곳을 잇는 동선은 자동차나 도보로 나와요. 전철과 버스는 아래 일정의 "앞 장소에서"로 보세요.')):'',
   h('div',{className:'box'},...L.map(row),L.length?'':h('p',{className:'m'},'이날은 비어 있어요.')),
   h('div',{className:'f'},write?btn('+ 일정 추가',()=>openForm('plan',null,{day:pday}),'p'):'',write&&sample?btn('Claude에게 이날 일정 제안받기',()=>suggest(t,k)):'',btn('전체 일정 복사',()=>copyPlan(t,D,all))));
@@ -131,6 +131,34 @@ async function suggest(t,k){const id=t.id,d=pday,D=days(t);if(busy[id]&&!busy[id
   const ids=[];for(const x of arr(v).slice(0,6)){const p=all.find(i=>i.id===x?.ref);if(!p||!/^\d\d:\d\d$/.test(s(x.time)))continue;const r=await db.collection('items').add({trip:id,kind:'plan',day:d,time:x.time,end:/^\d\d:\d\d$/.test(s(x.end))?x.end:'',name:s(p.name),q:s(p.q)||s(p.name),note:s(x.note).slice(0,200),ref:p.id,sure:false});ids.push(r.id)}
   if(!ids.length)throw 0;delete busy[id];render();toast(`${ids.length}개를 제안으로 넣었어요.`,'되돌리기',async()=>{try{for(const i of ids)await db.doc('items/'+i).delete()}catch{fail()}})
  }catch{delete busy[id];render();toast('일정을 제안받지 못했어요. 잠시 뒤 다시 눌러 주세요.')}}
+
+// ---- a planned restaurant is shut: open Google Maps around here, or pick a saved one nearby
+const meal=i=>items.find(x=>x.id===i.ref)?.kind==='eat'||/식사|아침밥|점심|저녁|맛집|식당|브런치/.test(s(i.name));
+const xy=v=>{const m=/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(s(v));return m&&Math.abs(m[1])<=90&&Math.abs(m[2])<=180?[+m[1],+m[2]]:null};
+const dist=(a,b)=>{const R=Math.PI/180,x=Math.sin((b[0]-a[0])*R/2)**2+Math.cos(a[0]*R)*Math.cos(b[0]*R)*Math.sin((b[1]-a[1])*R/2)**2;return 12742e3*Math.asin(Math.sqrt(x))};
+const far=m=>m<950?`${Math.max(10,Math.round(m/10)*10)}m`:`${(m/1000).toFixed(m<9950?1:0)}km`;
+// 1 inside the written hours, 0 outside them, null when no hours are written
+const hoursNow=(w,now=new Date())=>{const L=[...s(w).matchAll(/(\d\d?):(\d\d)\s*[–~-]\s*(\d\d?):(\d\d)/g)],n=now.getHours()*60+now.getMinutes();return L.length?+L.some(m=>{const a=m[1]*60+ +m[2],b=m[3]*60+ +m[4];return b>a?n>=a&&n<b:n>=a||n<b}):null};
+let spot=null;
+function near(plan=null,skip=null){const t=T(),D=days(t),today=iso(new Date()),bad=plan?items.find(x=>x.id===plan.ref):skip,live=D.some(d=>iso(d)===today),dk=plan?.day||(live?today:pday||iso(D[0])),k=D.findIndex(d=>iso(d)===dk),now=dk===today;
+ const base=xy(bad?.geo),list=h('div'),msg=h('p',{className:'m',role:'status'}),go=btn('가까운 순으로 보기',()=>locate(),'b');
+ const swap=async c=>{const{id,...old}=items.find(x=>x.id===plan.id)||plan;$('ds').close();await put(plan,{name:s(c.name),q:s(c.q)||s(c.name),ref:c.id,note:s(c.note)});toast(`식당을 바꿨어요: ${s(c.name)}`,'되돌리기',()=>db.doc('items/'+id).set(old).catch(fail))};
+ const draw=()=>{const o=spot||base,ct=arr(t.dayCity)[k];
+  const L=items.filter(i=>i.trip===t.id&&i.kind==='eat'&&i.id!==bad?.id&&s(i.open)[k]!=='x').map(i=>{const g=xy(i.geo);return{i,m:o&&g?dist(o,g):null,h:now?hoursNow(i.when):null}}).filter(x=>x.m!=null?x.m<3e4:!x.i.city||!ct||x.i.city===ct||x.i.city===arr(t.dayCity)[k-1]).sort((a,b)=>(a.h===0)-(b.h===0)||(a.m??1e9)-(b.m??1e9));
+  msg.textContent=!L.length?'이날 갈 수 있는 곳 중 담아 둔 식당이 근처에 없어요. 위의 구글 지도에서 찾아보세요.':spot?'지금 있는 곳에서 가까운 순서예요. 거리는 직선거리예요.':base?`${s(bad.name)}에서 가까운 순서예요. 거리는 직선거리예요.`:'위치를 허용하면 가까운 순서로 보여요.';
+  list.replaceChildren(...L.map(({i,m,h:w})=>h('div',{className:'nr'},h('div',{className:'h'},h('h3',{},s(i.name)),m!=null?h('span',{className:'pr'},far(m)):''),
+   h('p',{className:'m'},[s(i.city),s(i.when)].filter(Boolean).join(' · ')),
+   w===1?h('span',{className:'st'},'적어 둔 영업시간 안이에요'):w===0?h('span',{className:'st pending'},'지금은 영업시간이 아니에요'):'',
+   'oe'.includes(s(i.open)[k]||'?')?'':h('p',{className:'m'},'이날 영업은 확인되지 않았어요.'),
+   h('div',{className:'go'},but('길찾기',route(s(i.q)||`${s(i.name)} ${s(i.city)}`)),but('지도',maps(s(i.q)||`${s(i.name)} ${s(i.city)}`)),plan&&write?btn('일정 바꾸기',()=>swap(i),'b'):''))))};
+ const locate=()=>{if(!navigator.geolocation)return toast('이 기기에서는 위치를 쓸 수 없어요.');go.disabled=true;go.textContent='위치를 찾는 중';const end=()=>{go.disabled=false;go.textContent=spot?'내 위치 다시 찾기':'가까운 순으로 보기'};
+  navigator.geolocation.getCurrentPosition(p=>{spot=[p.coords.latitude,p.coords.longitude];end();draw()},e=>{end();toast(e.code===1?'위치 권한이 꺼져 있어요. 휴대폰 설정에서 이 앱의 위치를 허용해 주세요.':'위치를 찾지 못했어요. 잠시 뒤 다시 눌러 주세요.')},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})};
+ spot=null;$('dsh').textContent='근처 맛집 찾기';
+ $('ds-b').replaceChildren(h('section',{},h('h3',{},'구글 지도에서 찾기'),h('div',{className:'f'},but('내 주변 영업 중인 맛집',maps(OPEN+'맛집'),'p')),h('div',{className:'f'},...['라멘','이자카야','카페','편의점'].map(x=>but(x,maps(OPEN+(x==='라멘'||x==='이자카야'?x+' 맛집':x))))),h('p',{className:'m',style:'margin-top:8px'},'구글 지도에서 별점을 보고 고르세요. 위쪽 "평점"을 누르면 4.0 이상처럼 걸러 볼 수 있어요.')),
+  h('section',{},h('h3',{},'담아 둔 식당 중에서'),h('div',{className:'f',style:'padding:0 0 8px'},go),msg,list));
+ draw();$('ds').showModal();
+ navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted'&&$('ds').open)locate()}).catch(()=>{})}
+const OPEN='지금 영업 중인 ';
 
 const LS='trip-checks',mine=()=>{try{return JSON.parse(localStorage.getItem(LS))||{}}catch{return{}}};
 const done=i=>write?!!st[i.id]?.done:!!mine()[i.id];
@@ -211,7 +239,7 @@ onGo('fq','q-go',async()=>{const{k,id,ref}=form,t=T(),o={};for(const e of $('qf'
   $('dq').close();render()}catch{fail()}});
 $('q-del').addEventListener('click',async()=>{const i=items.find(x=>x.id===form.id);if(!i)return;const{id,...o}=i;try{await drop('items',1,id);$('dq').close();toast(`${s(o.name)} 삭제함`,'되돌리기',()=>db.doc('items/'+id).set(o).catch(fail))}catch{fail()}});
 $('n-cur').append(...Object.entries(CUR).map(([k,[n]])=>h('option',{value:k},`${n} (${k})`)));
-const F=['name','kind','city','when','price','krw','payer','pay','status','q','note'];
+const F=['name','kind','city','when','price','krw','payer','pay','status','q','geo','note'];
 function openEdit(i){edit=i;$('deh').textContent=i?'장소 수정':'장소 추가';$('e-kind').replaceChildren(...K.map(([k,n])=>h('option',{value:k},n)));$('e-city').replaceChildren(h('option',{value:''},'공통'),...arr(T().cities).map(c=>h('option',{value:c},c)));
  $('e-payer').replaceChildren(h('option',{value:''},'정하지 않음'),...names(T()).map((n,j)=>h('option',{value:j},n)));
  for(const f of F)$('e-'+f).value=i?s(i[f]):f==='kind'?'see':f==='status'?'idea':f==='city'?city:'';$('e-del').hidden=!i;$('de').showModal()}
@@ -274,7 +302,8 @@ function settings(){const t=T(),B=(n,...c)=>h('section',{},h('h3',{},n),...c);
 $('b-me').addEventListener('click',settings);$('b-new').addEventListener('click',openNew);
 const pack=t=>{const{owner,members,names,joinToken,...x}=t;return{trips:[x],items:items.filter(i=>i.trip===t.id)}};
 async function take(file){try{const j=JSON.parse(await file.text()),L=arr(j.trips).filter(t=>/^\d{4}-\d\d-\d\d$/.test(t?.start)&&/^\d{4}-\d\d-\d\d$/.test(t?.end)&&t.end>=t.start);if(!L.length)throw 0;
-  $('ds').close();for(const{id,owner,members,names,joinToken,gone,...t}of L){if(trips.some(x=>x.name===t.name&&x.start===t.start)){toast(`${s(t.name)} 여행은 이미 있어요.`);continue}
+  $('ds').close();for(const{id,owner,members,names,joinToken,gone,...t}of L){const had=trips.find(x=>x.name===t.name&&x.start===t.start);if(had){let n=0;for(const i of arr(j.items).filter(i=>i?.trip===id&&xy(i.geo)))for(const o of items.filter(x=>x.trip===had.id&&x.kind===i.kind&&x.name===i.name&&!x.geo)){put(o,{geo:i.geo});n++}
+   toast(n?`이미 있는 여행이라 식당 위치 ${n}곳만 채웠어요.`:`${s(t.name)} 여행은 이미 있어요.`);continue}
    cur=await addTrip(t,arr(j.items).filter(i=>i&&i.trip===id&&i.id&&i.kind));auto=true;toast(`${s(t.name)} 여행을 가져왔어요.`)}location.hash=cur;render()}
  catch(e){console.error(e);toast('여행 파일이 아니거나 읽을 수 없어요.')}}
 
