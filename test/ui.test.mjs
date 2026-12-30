@@ -1,0 +1,51 @@
+// Drives the built app in Chrome at phone size: import, invite, offline edits. Uses the made-up trip in sample-trip.json.
+import {test, before, after} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFileSync, existsSync, mkdirSync} from 'node:fs';
+import {chromium} from 'playwright-core';
+const MIME = {html: 'text/html', js: 'text/javascript', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json'};
+const FILE = process.env.TRIP_FILE || 'test/sample-trip.json', SHOT = process.env.SHOTS;
+let srv, br; const URL0 = 'http://localhost:5055/';
+before(async () => {
+  srv = createServer((q, r) => { let p = new URL(q.url, URL0).pathname; if (p === '/') p = '/index.html'; const f = 'dist-test' + p; if (!existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, {'content-type': MIME[f.split('.').pop()] || ''}); r.end(readFileSync(f)); }).listen(5055);
+  br = await chromium.launch({executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox']});
+  if (SHOT) mkdirSync(SHOT, {recursive: true});
+});
+after(async () => { await br?.close(); srv?.close(); srv?.closeAllConnections?.(); });
+async function phone(name, path = '') {
+  const cx = await br.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ko-KR', timezoneId: 'Asia/Seoul'});
+  cx.setDefaultTimeout(15000);
+  const p = await cx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e)));
+  await p.goto(URL0 + path); await p.waitForSelector('#login:not([hidden])');
+  if (SHOT) await p.screenshot({path: `${SHOT}/login-${name}.png`});
+  await p.evaluate(n => window.__login(n + Date.now(), n), name); await p.waitForSelector('#app:not([hidden])');
+  return p;
+}
+const shot = (p, n) => SHOT && p.screenshot({path: `${SHOT}/${n}.png`});
+const tidy = p => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+test('import, invite a companion, edit together, open offline', async () => {
+  const a = await phone('A');
+  await a.click('#b-me'); await a.setInputFiles('#ds input[type=file]', FILE);
+  await a.waitForSelector('#tabs button'); await a.waitForFunction(() => document.querySelectorAll('#secs *').length > 40);
+  for (const t of ['plan', 'info', 'todo', 'pay', 'help']) { await a.click('#t-' + t); await shot(a, t); assert.ok(await tidy(a), t + ' is wider than the phone'); }
+  await a.click('#b-me'); await shot(a, 'settings'); await a.click('#ds [data-close]');
+  await a.evaluate(() => { navigator.share = async d => { window.shared = d.url; }; });
+  await a.click('#b-share'); await a.waitForFunction(() => window.shared);
+  const b = await phone('B', new URL(await a.evaluate(() => window.shared)).search);
+  await b.waitForSelector('#t-todo'); await b.click('#t-todo'); await b.waitForSelector('.td input');
+  await b.locator('.td input').first().check();
+  await a.click('#t-todo'); await a.waitForFunction(() => document.querySelector('.td input').checked);
+  await a.evaluate(() => navigator.serviceWorker.ready); await a.reload(); await a.waitForSelector('#t-pay'); await a.waitForTimeout(500);
+  await a.context().setOffline(true); await a.reload(); await a.waitForSelector('#t-pay');
+  await a.click('#t-pay'); await a.waitForSelector('.tot');
+  await a.click('text=+ 쓴 돈 적기'); await a.fill('#q-name', '오프라인 커피'); await a.fill('#q-amt', '500'); await a.click('#q-go');
+  await a.waitForSelector('text=오프라인 커피'); await shot(a, 'offline');
+  await b.click('#t-pay'); assert.equal(await b.locator('text=오프라인 커피').count(), 0);
+  await a.context().setOffline(false); await b.waitForSelector('text=오프라인 커피', {timeout: 40000});
+  await a.click('#b-me'); await a.click('text=내보내기'); await a.click('#toast button');
+  await b.waitForFunction(() => /아직 여행이 없어요/.test(document.getElementById('title').textContent));
+  await b.click('text=+ 새 여행지'); await b.fill('#n-city', '후쿠오카'); await b.fill('#n-start', '2027-03-01'); await b.fill('#n-end', '2027-03-03'); await b.click('#n-go');
+  await b.waitForFunction(() => /후쿠오카/.test(document.getElementById('title').textContent)); await b.click('#t-todo'); await b.waitForSelector('.td input'); await shot(b, 'new');
+  assert.deepEqual([...a.errs, ...b.errs], []);
+});

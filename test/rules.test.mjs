@@ -1,0 +1,52 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {initializeApp} from 'firebase/app';
+import {getAuth, connectAuthEmulator, signInWithCredential, GoogleAuthProvider} from 'firebase/auth';
+import {getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, collection, query, where, arrayUnion, arrayRemove, deleteField, Timestamp} from 'firebase/firestore';
+const run = Date.now().toString(36);
+async function person(name) {
+  const app = initializeApp({apiKey: 'demo', projectId: 'demo-trip'}, name), fs = getFirestore(app);
+  connectFirestoreEmulator(fs, '127.0.0.1', 8080);
+  if (name === 'guest') return {fs};
+  const auth = getAuth(app); connectAuthEmulator(auth, 'http://127.0.0.1:9099', {disableWarnings: true});
+  const {user} = await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({sub: name + run, email: `${name}${run}@example.com`, email_verified: true})));
+  return {fs, uid: user.uid};
+}
+const no = p => assert.rejects(p, e => e.code === 'permission-denied');
+test('only members reach a trip, and only a live invite adds one', async () => {
+  const [a, b, c, g] = await Promise.all(['a', 'b', 'c', 'guest'].map(person)), T = 't' + run, tok = (run + 'x'.repeat(32)).slice(0, 32);
+  const trip = p => doc(p.fs, 'trips', T), item = (p, i = 'i') => doc(p.fs, 'trips', T, 'items', i);
+  const join = (p, extra = {}) => updateDoc(trip(p), {members: arrayUnion(p.uid), [`names.${p.uid}`]: 'x', joinToken: tok, ...extra});
+  await no(setDoc(trip(a), {name: 'n', owner: b.uid, members: [b.uid], names: {}}));
+  await no(setDoc(trip(a), {name: 'n', owner: a.uid, members: [a.uid, b.uid], names: {}}));
+  await setDoc(trip(a), {name: 'n', owner: a.uid, members: [a.uid], names: {[a.uid]: 'A'}});
+  await setDoc(item(a), {krw: 1});
+  for (const p of [b, g]) { await no(getDoc(trip(p))); await no(getDoc(item(p))); await no(setDoc(item(p), {})); await no(getDocs(collection(p.fs, 'trips'))); }
+  await no(join(b));
+  await no(setDoc(doc(b.fs, 'invites', tok), {trip: T, expires: Timestamp.fromMillis(Date.now() + 1e6)}));
+  await no(setDoc(doc(a.fs, 'invites', tok), {trip: T, expires: Timestamp.fromMillis(Date.now() + 30 * 864e5)}));
+  await setDoc(doc(a.fs, 'invites', tok), {trip: T, expires: Timestamp.fromMillis(Date.now() + 1e6)});
+  await no(getDocs(collection(b.fs, 'invites')));
+  await no(getDoc(doc(g.fs, 'invites', tok)));
+  await no(join(b, {owner: b.uid}));
+  await no(join(b, {name: 'changed'}));
+  await no(updateDoc(trip(b), {members: arrayUnion(b.uid, c.uid), joinToken: tok}));
+  await join(b);
+  await setDoc(item(b), {krw: 2});
+  assert.equal((await getDocs(query(collection(b.fs, 'trips'), where('members', 'array-contains', b.uid)))).size, 1);
+  await updateDoc(trip(b), {name: 'by b'});
+  await no(updateDoc(trip(b), {members: arrayRemove(a.uid)}));
+  await no(updateDoc(trip(b), {members: arrayUnion(c.uid)}));
+  await no(updateDoc(trip(b), {owner: b.uid}));
+  await no(deleteDoc(trip(b)));
+  await no(getDoc(doc(b.fs, 'trips', T, 'private', 'invite')));
+  await no(updateDoc(trip(a), {members: arrayRemove(a.uid)}));
+  await updateDoc(trip(a), {members: arrayRemove(b.uid), [`names.${b.uid}`]: deleteField()});
+  await no(getDoc(item(b)));
+  await deleteDoc(doc(a.fs, 'invites', tok));
+  await no(join(b));
+  await setDoc(doc(a.fs, 'invites', tok), {trip: T, expires: Timestamp.fromMillis(Date.now() + 1500)});
+  await new Promise(r => setTimeout(r, 2500));
+  await no(join(c));
+  await deleteDoc(trip(a));
+});

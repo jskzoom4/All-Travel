@@ -1,0 +1,27 @@
+<div id="login" class="w" hidden><img src="/icon-192.png" alt="" width="84" height="84"><h1>여행 모아보기</h1><p id="l-msg">일정, 장소, 준비물, 경비를 일행과 함께 봐요. 한 번 열어 두면 인터넷이 없어도 볼 수 있어요.</p><button type="button" class="p" id="l-go">Google로 시작하기</button><p class="m" id="l-sub" role="status"></p></div>
+<div id="app" hidden>
+<header><div class="w"><div class="trips" id="trips"></div><div class="top"><div><h1 id="title">여행을 불러오는 중</h1><p id="sub"></p></div><div class="acts"><button type="button" id="b-share" class="p" hidden>일행 초대</button><button type="button" id="b-me" aria-label="내 계정과 설정">설정</button></div></div></div></header>
+<div class="tabw"><div class="w tabs" id="tabs" role="tablist" aria-label="보기"></div></div>
+<div class="warn" id="warn" hidden><p class="w"></p></div>
+<div class="sb" id="sb" role="search" hidden><div class="w"><div><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg><input type="search" id="sq" aria-label="장소 검색" placeholder="장소 검색해서 바로 길찾기" autocomplete="off" enterkeyhint="search"><button type="button" id="sx" hidden>지우기</button></div></div></div>
+<main class="w"><div id="nav" class="row" role="group" aria-label="종류"></div><div class="row" id="filters"></div><div id="find" class="f" hidden></div><div id="secs"></div></main>
+<footer><div class="w"><p id="legend">"영업"은 공지로 확인한 날, "예상"은 평소 영업일로 짐작한 날이에요. 가격과 영업일은 바뀔 수 있으니 가기 전에 출처를 확인하세요.</p><p id="mode"></p></div></footer>
+</div>
+<dialog id="dn" aria-labelledby="dnh"><h2 id="dnh">새 여행지</h2><form id="fn" style="margin-top:16px">
+<label class="wd">도시 (여러 곳이면 쉼표로)<input id="n-city" required placeholder="후쿠오카, 유후인"></label>
+<label>출발지<input id="n-from" required value="인천"></label><label>인원<input id="n-ppl" type="number" min="1" max="20" value="2" required></label>
+<label>쓰는 돈<select id="n-cur"></select></label>
+<label>가는 날<input id="n-start" type="date" required></label><label>오는 날<input id="n-end" type="date" required></label>
+<p class="wd m" id="n-msg" role="status">만들면 기본 준비물이 들어가고, 장소마다 검색 링크가 생겨요.</p>
+<div class="wd end"><button type="button" data-close>취소</button><button type="button" class="p" id="n-go">만들기</button></div></form></dialog>
+<dialog id="de" aria-labelledby="deh"><h2 id="deh">장소 추가</h2><form id="fe" style="margin-top:16px">
+<label class="wd">이름<input id="e-name" required></label><label>종류<select id="e-kind"></select></label><label>도시<select id="e-city"></select></label>
+<label>날짜·시간<input id="e-when"></label><label>가격<input id="e-price"></label><label>결제한 금액(원)<input id="e-krw" type="number" min="0"></label><label>결제한 사람<select id="e-payer"></select></label><label>결제 수단<input id="e-pay"></label>
+<label>상태<select id="e-status"><option value="idea">후보</option><option value="pending">확인 필요</option><option value="booked">예약함</option></select></label><label>지도 검색어<input id="e-q"></label>
+<label class="wd">메모 (예약번호는 적지 마세요)<textarea id="e-note" rows="3"></textarea></label>
+<div class="wd end"><button type="button" id="e-del">삭제</button><button type="button" data-close>취소</button><button type="button" class="p" id="e-go">저장</button></div></form></dialog>
+<dialog id="dq" aria-labelledby="dqh"><h2 id="dqh"></h2><form id="fq" style="margin-top:16px"><div id="qf" style="display:contents"></div><div class="wd end"><button type="button" id="q-del">삭제</button><button type="button" data-close>취소</button><button type="button" class="p" id="q-go">저장</button></div></form></dialog>
+<dialog id="big"><p id="b-jp"></p><p id="b-ko"></p><p class="m" id="b-rd"></p><div class="end" style="justify-content:center"><button type="button" class="p" data-close>닫기</button></div></dialog>
+<dialog id="ds" aria-labelledby="dsh"><h2 id="dsh">설정</h2><div id="ds-b"></div><div class="end"><button type="button" class="p" data-close>닫기</button></div></dialog>
+<dialog id="dm" aria-labelledby="dmh"><h2 id="dmh">지도</h2><iframe id="dm-f" title="구글 지도" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="end"><a class="b" id="dm-o" target="_blank" rel="noopener">구글 지도 앱에서 열기</a><button type="button" class="p" data-close>닫기</button></div></dialog>
+<div id="toast" role="status" hidden></div>

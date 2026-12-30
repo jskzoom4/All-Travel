@@ -1,0 +1,97 @@
+{
+ "trips": [
+  {
+   "id": "x",
+   "name": "예시 후쿠오카",
+   "cities": [
+    "후쿠오카"
+   ],
+   "origin": "인천",
+   "start": "2027-03-01",
+   "end": "2027-03-03",
+   "people": 2,
+   "cur": "JPY",
+   "rate": 9,
+   "stops": [],
+   "note": ""
+  }
+ ],
+ "items": [
+  {
+   "id": "a1",
+   "kind": "move",
+   "name": "비행기",
+   "when": "3/1 09:00",
+   "krw": 300000,
+   "status": "booked",
+   "q": "福岡空港",
+   "order": 1,
+   "trip": "x"
+  },
+  {
+   "id": "a2",
+   "kind": "stay",
+   "name": "예시 호텔",
+   "city": "후쿠오카",
+   "krw": 200000,
+   "status": "booked",
+   "q": "博多駅",
+   "order": 2,
+   "trip": "x"
+  },
+  {
+   "id": "a3",
+   "kind": "see",
+   "name": "오호리 공원",
+   "city": "후쿠오카",
+   "open": "ooo",
+   "q": "大濠公園",
+   "status": "idea",
+   "order": 3,
+   "trip": "x"
+  },
+  {
+   "id": "a4",
+   "kind": "eat",
+   "name": "예시 라멘",
+   "city": "후쿠오카",
+   "open": "oxo",
+   "q": "博多ラーメン",
+   "status": "idea",
+   "pay": "현금만",
+   "order": 4,
+   "trip": "x"
+  },
+  {
+   "id": "p1",
+   "kind": "plan",
+   "day": "2027-03-01",
+   "time": "13:00",
+   "end": "14:00",
+   "name": "예시 라멘",
+   "q": "博多ラーメン",
+   "ref": "a4",
+   "sure": true,
+   "trip": "x"
+  },
+  {
+   "id": "p2",
+   "kind": "plan",
+   "day": "2027-03-01",
+   "time": "15:00",
+   "name": "오호리 공원",
+   "q": "大濠公園",
+   "ref": "a3",
+   "sure": false,
+   "trip": "x"
+  },
+  {
+   "id": "t1",
+   "kind": "todo",
+   "group": "짐",
+   "name": "여권",
+   "order": 1,
+   "trip": "x"
+  }
+ ]
+}

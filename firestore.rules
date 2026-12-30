@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function trip(t) { return get(/databases/$(database)/documents/trips/$(t)).data; }
+    function member(t) { return signedIn() && request.auth.uid in trip(t).members; }
+    function owner(t) { return signedIn() && request.auth.uid == trip(t).owner; }
+
+    match /trips/{t} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.names.keys().hasOnly([request.auth.uid]);
+      allow delete: if signedIn() && request.auth.uid == resource.data.owner;
+      allow update: if signedIn() && (edits() || joins() || leaves() || removes());
+
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function me() { return request.auth.uid; }
+      // Any member edits the trip itself, never who can see it.
+      function edits() {
+        return me() in resource.data.members && !changed().hasAny(['owner', 'members', 'names', 'joinToken']);
+      }
+      // A person holding a live invite adds only themselves.
+      function joins() {
+        let inv = get(/databases/$(database)/documents/invites/$(request.resource.data.joinToken)).data;
+        return inv.trip == t && inv.expires > request.time
+          && changed().hasOnly(['members', 'names', 'joinToken'])
+          && !(me() in resource.data.members)
+          && request.resource.data.members == resource.data.members.concat([me()])
+          && request.resource.data.members.size() <= 20
+          && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()]);
+      }
+      function leaves() {
+        return me() in resource.data.members && me() != resource.data.owner
+          && changed().hasOnly(['members', 'names'])
+          && request.resource.data.members == resource.data.members.removeAll([me()])
+          && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()]);
+      }
+      function removes() {
+        return me() == resource.data.owner
+          && changed().hasOnly(['members', 'names'])
+          && resource.data.members.hasAll(request.resource.data.members)
+          && me() in request.resource.data.members;
+      }
+
+      match /items/{i} { allow read, write: if member(t); }
+      match /state/{s} { allow read, write: if member(t); }
+      match /private/invite { allow read, write: if owner(t); }
+    }
+
+    match /invites/{token} {
+      // Opening one needs its unguessable id; nobody can list them.
+      allow get: if signedIn();
+      allow create: if token.size() >= 32 && owner(request.resource.data.trip)
+        && request.resource.data.expires is timestamp
+        && request.resource.data.expires < request.time + duration.value(15, 'd');
+      allow delete: if owner(resource.data.trip);
+    }
+  }
+}
