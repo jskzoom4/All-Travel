@@ -18,7 +18,7 @@ async function phone(name, path = '') {
   cx.setDefaultTimeout(15000);
   const p = await cx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e)));
   await p.goto(URL0 + path); await p.waitForSelector('#login:not([hidden])');
-  if (SHOT) await p.screenshot({path: `${SHOT}/login-${name}.png`});
+  if (SHOT) await p.waitForTimeout(400), await p.screenshot({path: `${SHOT}/login-${name}.png`});
   await p.evaluate(n => window.__login(n + Date.now(), n), name); await p.waitForSelector('#app:not([hidden])');
   return p;
 }
@@ -29,6 +29,8 @@ test('import, invite a companion, edit together, open offline', async () => {
   await a.click('#b-me'); await a.setInputFiles('#ds input[type=file]', FILE);
   await a.waitForSelector('#tabs button'); await a.waitForFunction(() => document.querySelectorAll('#secs *').length > 40);
   for (const t of ['plan', 'info', 'todo', 'pay', 'help']) { await a.click('#t-' + t); await shot(a, t); assert.ok(await tidy(a), t + ' is wider than the phone'); }
+  await a.emulateMedia({colorScheme: 'dark'}); await a.click('#t-plan'); await shot(a, 'dark'); await a.emulateMedia({colorScheme: 'light'});
+  await a.evaluate(() => scrollTo(0, 620)); await a.waitForTimeout(150); await shot(a, 'plan2'); await a.setViewportSize({width: 1100, height: 844}); await a.evaluate(() => scrollTo(0, 0)); await shot(a, 'wide'); await a.setViewportSize({width: 390, height: 844}); assert.ok(await tidy(a));
   await a.click('#b-me'); await shot(a, 'settings'); await a.click('#ds [data-close]');
   await a.evaluate(() => { navigator.share = async d => { window.shared = d.url; }; });
   await a.click('#b-share'); await a.waitForFunction(() => window.shared);
@@ -45,7 +47,8 @@ test('import, invite a companion, edit together, open offline', async () => {
   await a.context().setOffline(false); await b.waitForSelector('text=오프라인 커피', {timeout: 40000});
   await a.click('#b-me'); await a.click('text=내보내기'); await a.click('#toast button');
   await b.waitForFunction(() => /아직 여행이 없어요/.test(document.getElementById('title').textContent));
-  await b.click('text=+ 새 여행지'); await b.fill('#n-city', '후쿠오카'); await b.fill('#n-start', '2027-03-01'); await b.fill('#n-end', '2027-03-03'); await b.click('#n-go');
+  await b.click('#b-new'); await b.fill('#n-city', '후쿠오카'); await b.fill('#n-start', '2027-03-01'); await b.fill('#n-end', '2027-03-03'); await b.click('#n-go');
   await b.waitForFunction(() => /후쿠오카/.test(document.getElementById('title').textContent)); await b.click('#t-todo'); await b.waitForSelector('.td input'); await shot(b, 'new');
+  await b.click('#b-me'); await b.setInputFiles('#ds input[type=file]', 'test/sample-trip.json'); await b.waitForFunction(() => document.querySelectorAll('#trips button').length === 2); await b.click('#t-info'); await shot(b, 'two'); assert.ok(await tidy(b));
   assert.deepEqual([...a.errs, ...b.errs], []);
 });
