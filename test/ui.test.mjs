@@ -6,9 +6,9 @@ import {readFileSync, existsSync, mkdirSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 const MIME = {html: 'text/html', js: 'text/javascript', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json'};
 const FILE = process.env.TRIP_FILE || 'test/sample-trip.json', SHOT = process.env.SHOTS;
-let srv, br; const URL0 = 'http://localhost:5055/';
+let srv, br, bump = false; const URL0 = 'http://localhost:5055/';
 before(async () => {
-  srv = createServer((q, r) => { let p = new URL(q.url, URL0).pathname; if (p === '/') p = '/index.html'; const f = 'dist-test' + p; if (!existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, {'content-type': MIME[f.split('.').pop()] || ''}); r.end(readFileSync(f)); }).listen(5055);
+  srv = createServer((q, r) => { let p = new URL(q.url, URL0).pathname; if (p === '/') p = '/index.html'; const f = 'dist-test' + p; if (!existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, {'content-type': MIME[f.split('.').pop()] || ''}); let d = readFileSync(f); if (bump && /\.(js|json)$/.test(f)) d = String(d).replaceAll(JSON.parse(readFileSync('dist-test/version.json')).version, 'nextversion1'); r.end(d); }).listen(5055);
   br = await chromium.launch({executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox']});
   if (SHOT) mkdirSync(SHOT, {recursive: true});
 });
@@ -50,5 +50,13 @@ test('import, invite a companion, edit together, open offline', async () => {
   await b.click('#b-new'); await b.fill('#n-city', '후쿠오카'); await b.fill('#n-start', '2027-03-01'); await b.fill('#n-end', '2027-03-03'); await b.click('#n-go');
   await b.waitForFunction(() => /후쿠오카/.test(document.getElementById('title').textContent)); await b.click('#t-todo'); await b.waitForSelector('.td input'); await shot(b, 'new');
   await b.click('#b-me'); await b.setInputFiles('#ds input[type=file]', 'test/sample-trip.json'); await b.waitForFunction(() => document.querySelectorAll('#trips button').length === 2); await b.click('#t-info'); await shot(b, 'two'); assert.ok(await tidy(b));
+  // a newer build comes out: the button in settings fetches it and the trip is still there
+  const upd = async () => { await a.click('#b-me'); await a.click('text=업데이트 확인'); };
+  await a.evaluate(() => document.querySelector('#ds').close()); await upd(); await a.waitForSelector('text=이미 최신 버전이에요'); await shot(a, 'update');
+  await a.click('#ds [data-close]'); bump = true;
+  await Promise.all([a.waitForEvent('load'), upd()]); await a.waitForSelector('#t-pay');
+  assert.deepEqual((await a.evaluate(() => caches.keys())).filter(k => k.startsWith('app-')), ['app-nextversion1']);
+  assert.match(await a.textContent('#title'), new RegExp(JSON.parse(readFileSync(FILE)).trips[0].name));
+  bump = false; await a.reload(); await a.waitForSelector('#toast button:has-text("업데이트")');
   assert.deepEqual([...a.errs, ...b.errs], []);
 });

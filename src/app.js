@@ -249,11 +249,25 @@ $('b-share').addEventListener('click',async()=>{const t=T();if(!t)return;
 // Phones may refuse to share or copy after the wait for the link, so show it to be copied with one more tap.
 function showLink(u){const i=h('input',{value:u,readOnly:true,style:'width:100%','aria-label':'초대 링크'});$('dsh').textContent='초대 링크';$('ds-b').replaceChildren(h('section',{},i,h('div',{className:'f'},btn('복사',async()=>{try{await navigator.clipboard.writeText(u);toast('복사했어요.');$('ds').close()}catch{i.select()}},'p'))));$('ds').showModal()}
 
+// ---- updates: compare this build with the one on the server, let the service worker fetch it, then reload
+const swr=()=>navigator.serviceWorker?.getRegistration().catch(()=>null);
+async function newer(){const r=await fetch('/version.json',{cache:'no-store'});if(!r.ok)throw new Error('version');const j=await r.json();return j.version===VERSION?null:j}
+async function update(){const n=await newer();if(!n)return false;const g=await swr();
+ if(g){await g.update();const end=Date.now()+30000;for(;;){const k=await caches.keys();if(k.includes('app-'+n.version)&&!k.includes('app-'+VERSION))break;if(Date.now()>end)throw new Error('update timed out');await new Promise(r=>setTimeout(r,300))}}
+ location.reload();return true}
+const runUpdate=async b=>{if(!navigator.onLine)return toast('인터넷에 연결된 뒤 업데이트해 주세요.');if(b){b.disabled=true;b.textContent='확인하는 중'}
+ try{if(await update())return;toast('이미 최신 버전이에요.')}catch(e){console.error(e);toast('업데이트하지 못했어요. 잠시 뒤 다시 눌러 주세요.')}if(b){b.disabled=false;b.textContent='업데이트 확인'}};
+let seen=0,told='';
+async function look(){if(!me||document.hidden||!navigator.onLine||Date.now()-seen<6e5)return;seen=Date.now();
+ try{const n=await newer();if(n&&told!==n.version&&!document.querySelector('dialog[open]')){told=n.version;toast('새 버전이 나왔어요.','업데이트',()=>runUpdate())}}catch{}}
+document.addEventListener('visibilitychange',look);setInterval(look,6e5);
+
 function settings(){const t=T(),B=(n,...c)=>h('section',{},h('h3',{},n),...c);
  const inst=alone()?'':B('휴대폰에 설치',h('p',{className:'m'},ios?'Safari 아래쪽 공유 버튼에서 "홈 화면에 추가"를 누르세요. 설치한 앱에서 한 번 더 로그인해요.':prompt0?'설치하면 아이콘으로 바로 열려요.':'브라우저 메뉴에서 "앱 설치"나 "홈 화면에 추가"를 누르세요.'),prompt0?h('div',{className:'f'},btn('앱 설치',async()=>{const p=prompt0;prompt0=null;$('ds').close();await p.prompt()},'p')):'');
  const mem=t?B(`${s(t.name)} 함께 보는 사람`,...arr(t.members).map(m=>h('div',{className:'pay'},h('span',{},s(t.names?.[m])||'일행',m===t.owner?h('span',{className:'tag'},'만든 사람'):''),(t.owner===me.uid)!==(m===me.uid)?h('div',{},btn(m===me.uid?'나가기':'내보내기',()=>{$('ds').close();toast(m===me.uid?'이 여행에서 나갈까요?':`${s(t.names?.[m])||'일행'} 님을 내보낼까요?`,'확인',()=>removeMember(t.id,m).catch(fail))})):''))):'';
  const f=h('input',{type:'file',accept:'.json,application/json',hidden:true,onchange(){if(this.files[0])take(this.files[0])}});
  $('dsh').textContent='설정';$('ds-b').replaceChildren(inst,mem,B('여행 파일',h('p',{className:'m'},'Claude가 만들어 준 여행 파일(.json)을 넣거나, 지금 여행을 파일로 보관해요.'),h('div',{className:'f'},btn('파일 가져오기',()=>f.click()),t?btn('이 여행 저장',()=>dl.save({filename:`${s(t.start)}-${t.id}.json`,data:JSON.stringify(pack(t))})):'',f)),
+  B('앱 업데이트',h('p',{className:'m'},`지금 버전: ${BUILT}`),h('div',{className:'f'},btn('업데이트 확인',e=>runUpdate(e.currentTarget)))),
   B('계정',h('p',{className:'m'},s(me.email)),h('div',{className:'f'},btn('로그아웃',()=>{if(!navigator.onLine)return toast('올리지 않은 내용이 사라질 수 있어 인터넷에 연결된 뒤 로그아웃할 수 있어요.');logout()}))));$('ds').showModal()}
 $('b-me').addEventListener('click',settings);$('b-new').addEventListener('click',openNew);
 const pack=t=>{const{owner,members,names,joinToken,...x}=t;return{trips:[x],items:items.filter(i=>i.trip===t.id)}};
@@ -267,7 +281,7 @@ if('serviceWorker'in navigator&&!EMU_NOSW)navigator.serviceWorker.register('/sw.
 fetch('/common.json').then(r=>r.json()).then(j=>{common=j;if(me)render()}).catch(()=>{});
 cur=location.hash.slice(1);mode();
 boot({
- onUser(u,e){me=u;if(!u){ready=false;trips=[];items=[];showLogin(e);return}$('login').hidden=true;$('app').hidden=false;takeInvite()},
+ onUser(u,e){me=u;if(!u){ready=false;trips=[];items=[];showLogin(e);return}$('login').hidden=true;$('app').hidden=false;takeInvite();setTimeout(look,4000)},
  onData(d){trips=d.trips;items=d.items;st=d.state;if(!ready){ready=true;if(!trips.some(t=>t.id===cur))cur=''}render()},
  onFail(e){if(e?.code==='permission-denied')toast('이 내용을 고칠 권한이 없어요. 새로고침해 주세요.');else fail()}
 }).catch(e=>{console.error(e);showLogin();$('l-sub').textContent='앱을 시작하지 못했어요. 인터넷을 확인하고 다시 열어 주세요.'});
